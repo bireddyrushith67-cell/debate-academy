@@ -1,0 +1,247 @@
+import React, { useState, useEffect } from "react";
+import { Trophy, LogOut } from "lucide-react";
+
+/* ===================== USERS ===================== */
+const initialUsers = [
+  {
+    id: 1,
+    email: "rushith@debateacademy.com",
+    password: "Rushith@123",
+    displayName: "Rushith",
+    role: "student",
+    badge: "🎓 Student",
+    superAdmin: true, // hidden power
+    banned: false,
+    suspended: false,
+  },
+  {
+    id: 2,
+    email: "user@gmail.com",
+    password: "User123",
+    displayName: "Aarav",
+    role: "student",
+    badge: "🎓 Student",
+    superAdmin: false,
+    banned: false,
+    suspended: false,
+  },
+];
+
+/* ===================== MOTIONS ===================== */
+const RANDOM_MOTIONS = [
+  "This House supports compulsory voting",
+  "This House believes social media does more harm than good",
+  "This House would ban animal testing",
+  "This House supports universal basic income",
+];
+
+/* ===================== APP ===================== */
+export default function DebateAcademy() {
+  const [users, setUsers] = useState(initialUsers);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [loginForm, setLoginForm] = useState({ email: "", password: "" });
+  const [error, setError] = useState("");
+
+  const [showAdmin, setShowAdmin] = useState(false);
+
+  const [debate, setDebate] = useState(null);
+  const [customMotion, setCustomMotion] = useState("");
+  const [time, setTime] = useState(0);
+  const [running, setRunning] = useState(false);
+
+  /* ===================== LOGIN ===================== */
+  const handleLogin = () => {
+    setError("");
+    const user = users.find(
+      u => u.email === loginForm.email && u.password === loginForm.password
+    );
+
+    if (!user) return setError("Invalid credentials");
+    if (user.banned) return setError("You are banned.");
+    if (user.suspended) return setError("You are suspended.");
+
+    setCurrentUser(user);
+    setIsLoggedIn(true);
+  };
+
+  const handleLogout = () => {
+    setIsLoggedIn(false);
+    setCurrentUser(null);
+  };
+
+  /* ===================== SUPER ADMIN ===================== */
+  const isSuperAdmin = currentUser?.superAdmin;
+
+  useEffect(() => {
+    const keyHandler = e => {
+      if (e.ctrlKey && e.shiftKey && e.key === "A") {
+        if (isSuperAdmin) setShowAdmin(p => !p);
+      }
+    };
+    window.addEventListener("keydown", keyHandler);
+    return () => window.removeEventListener("keydown", keyHandler);
+  }, [isSuperAdmin]);
+
+  const banUser = id =>
+    setUsers(u => u.map(x => (x.id === id ? { ...x, banned: true } : x)));
+
+  const suspendUser = id =>
+    setUsers(u => u.map(x => (x.id === id ? { ...x, suspended: true } : x)));
+
+  const promoteUser = id =>
+    setUsers(u =>
+      u.map(x =>
+        x.id === id ? { ...x, role: "admin", badge: "🛡️ Admin" } : x
+      )
+    );
+
+  /* ===================== DEBATE ===================== */
+  const startRandomDebate = () => {
+    const motion =
+      RANDOM_MOTIONS[Math.floor(Math.random() * RANDOM_MOTIONS.length)];
+    setDebate({ motion });
+    setTime(300);
+    setRunning(false);
+  };
+
+  const startCustomDebate = () => {
+    if (!customMotion.trim()) return;
+    setDebate({ motion: customMotion });
+    setTime(300);
+    setRunning(false);
+  };
+
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => {
+      setTime(s => {
+        if (s <= 1) {
+          clearInterval(t);
+          setRunning(false);
+          return 0;
+        }
+        return s - 1;
+      });
+    }, 1000);
+    return () => clearInterval(t);
+  }, [running]);
+
+  /* ===================== LOGIN SCREEN ===================== */
+  if (!isLoggedIn) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-600 to-purple-600">
+        <div className="bg-white p-8 rounded-xl w-96 shadow-xl">
+          <h2 className="text-2xl font-bold mb-4">Debate Academy</h2>
+          <input
+            placeholder="Email"
+            className="border w-full p-2 mb-3"
+            onChange={e =>
+              setLoginForm({ ...loginForm, email: e.target.value })
+            }
+          />
+          <input
+            type="password"
+            placeholder="Password"
+            className="border w-full p-2 mb-3"
+            onChange={e =>
+              setLoginForm({ ...loginForm, password: e.target.value })
+            }
+          />
+          {error && <p className="text-red-600 text-sm">{error}</p>}
+          <button
+            onClick={handleLogin}
+            className="w-full bg-indigo-600 text-white py-2 rounded mt-3"
+          >
+            Login
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  /* ===================== MAIN APP ===================== */
+  return (
+    <div className="min-h-screen bg-gray-100">
+      <header className="bg-white p-4 shadow flex justify-between items-center">
+        <div className="flex items-center space-x-2">
+          <Trophy className="text-indigo-600" />
+          <strong>Debate Academy</strong>
+        </div>
+        <div className="flex items-center space-x-4">
+          <span>
+            {currentUser.displayName} — {currentUser.badge}
+          </span>
+          <button onClick={handleLogout}>
+            <LogOut />
+          </button>
+        </div>
+      </header>
+
+      {/* ADMIN PANEL */}
+      {showAdmin && (
+        <div className="bg-red-50 border-2 border-red-300 p-4 m-4 rounded">
+          <h2 className="font-bold text-red-700">🔐 Super Admin Panel</h2>
+          {users.map(u => (
+            <div key={u.id} className="flex justify-between mt-2">
+              <span>{u.displayName}</span>
+              <div className="space-x-2">
+                <button onClick={() => promoteUser(u.id)}>Promote</button>
+                <button onClick={() => suspendUser(u.id)}>Suspend</button>
+                <button onClick={() => banUser(u.id)}>Ban</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* DEBATE ROOM */}
+      <div className="p-6">
+        <h2 className="text-xl font-bold mb-3">🏛️ Debate Room</h2>
+
+        {!debate && (
+          <>
+            <button
+              onClick={startRandomDebate}
+              className="bg-indigo-600 text-white px-4 py-2 rounded mr-2"
+            >
+              🎲 Random Motion
+            </button>
+
+            <input
+              placeholder="Enter custom motion"
+              className="border p-2 mr-2"
+              value={customMotion}
+              onChange={e => setCustomMotion(e.target.value)}
+            />
+            <button
+              onClick={startCustomDebate}
+              className="bg-green-600 text-white px-4 py-2 rounded"
+            >
+              ✍️ Set Motion
+            </button>
+          </>
+        )}
+
+        {debate && (
+          <div className="bg-white p-4 mt-4 rounded shadow">
+            <h3 className="font-bold mb-2">Motion:</h3>
+            <p className="mb-4">{debate.motion}</p>
+
+            <p className="text-lg">
+              ⏱️ Time: {Math.floor(time / 60)}:
+              {String(time % 60).padStart(2, "0")}
+            </p>
+
+            <button
+              onClick={() => setRunning(true)}
+              className="bg-indigo-600 text-white px-4 py-2 rounded mt-2"
+            >
+              Start Speech
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
